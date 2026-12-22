@@ -53,7 +53,19 @@ document.addEventListener("input", (e) => {
   }
   const form = e.target.closest("[data-event-form]");
   if (form) refreshEventForm(form);
+  if (form && e.target.matches("[name=image], [name=remove_image]")) refreshImage(form);
 });
+
+/** Previews the chosen picture, or the saved one unless it's being removed. */
+function refreshImage(form) {
+  const img = form.querySelector("[data-preview-image]");
+  const file = form.elements.image.files[0];
+  const src = file ? URL.createObjectURL(file) : form.elements.remove_image?.checked ? "" : img.dataset.saved;
+  URL.revokeObjectURL(img.src);
+  if (src) img.src = src;
+  else img.removeAttribute("src");
+  img.hidden = !src;
+}
 
 function refreshEventForm(form) {
   const get = (name) => form.elements[name].value.trim();
@@ -222,4 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Browsers may restore typed values when you come back to the form.
-window.addEventListener("pageshow", () => document.querySelectorAll("[data-event-form]").forEach(refreshEventForm));
+window.addEventListener("pageshow", () => document.querySelectorAll("[data-event-form]").forEach((form) => {
+  refreshEventForm(form);
+  refreshImage(form);
+}));

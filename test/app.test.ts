@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { createLoginToken } from "../src/auth";
+import { stripMetadata } from "../src/images";
 import type { Rsvp } from "../src/rsvps";
 
 const db = (env as any).DB as D1Database;
@@ -158,4 +159,75 @@ test("guest text is escaped", async () => {
   await reply(slug, "Ann", { note: "<img src=x onerror=1>" });
   expect(await (await call(`/r/${slug}`)).text()).not.toContain("<script>x");
   expect(await (await call(`/events/${id}`, { headers: { cookie } })).text()).not.toContain("<img src=x");
+});
+
+const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+const PHOTO = bytes((env as any).PHOTO); // 1600x800 pixels, with a GPS position and a tag that turns it upright.
+const PNG_START = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const size = async (data: Uint8Array<ArrayBuffer>) => (env as any).IMAGES.info(new Blob([data]).stream());
+const bucket = (env as any).UPLOADS as R2Bucket;
+
+test("an event's picture is public, replaceable, removable, and deleted with the event", async () => {
+  const cookie = await signIn();
+  const { id, slug } = await publish(cookie);
+  const save = (over: Record<string, string | File>) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries({ ...EVENT, ...over })) body.append(k, v);
+    return call(`/events/${id}/edit`, { method: "POST", body, headers: { origin: BASE, cookie } });
+  };
+  const key = async () => (await db.prepare("SELECT image FROM events WHERE id = ?").bind(id).first<string>("image"));
+  const file = (bytes: Uint8Array<ArrayBuffer>) => new File([bytes], "promo.jpg", { type: "image/jpeg" });
+
+  expect((await save({ image: file(PHOTO) })).status).toBe(303);
+  const first = (await key())!;
+  expect(await (await call(`/r/${slug}`)).text()).toContain(`/images/${first}-small`);
+  for (const [path, width, height] of [[first, 800, 1600], [`${first}-small`, 600, 1200]] as const) {
+    const served = await call(`/images/${path}`);
+    expect(served.headers.get("content-type")).toBe("image/webp");
+    expect(await size(new Uint8Array(await served.arrayBuffer()))).toMatchObject({ width, height });
+  }
+
+  // Browsers send an empty file when none is chosen.
+  await save({ image: new File([], "") });
+  expect(await key()).toBe(first);
+
+  // A web page posing as a picture, a broken picture, a huge file, and a good picture beside another mistake all save nothing.
+  expect((await save({ image: file(new TextEncoder().encode("<script>x</script>")) })).status).toBe(422);
+  expect(await (await save({ image: file(PNG_START) })).text()).toContain("We couldn&#39;t process this picture.");
+  const huge = new Uint8Array(10 * 1024 * 1024 + 1);
+  huge.set(PHOTO);
+  expect((await save({ image: file(huge) })).status).toBe(422);
+  expect(await (await save({ image: file(PHOTO), name: "" })).text()).toContain("Choose your picture again.");
+  expect(await key()).toBe(first);
+
+  await save({ image: file(PHOTO) });
+  const second = (await key())!;
+  expect(second).not.toBe(first);
+  await expect.poll(() => bucket.head(first)).toBeNull();
+  await expect.poll(() => bucket.head(`${first}-small`)).toBeNull();
+
+  await save({ remove_image: "on" });
+  expect(await key()).toBeNull();
+  await expect.poll(() => bucket.head(second)).toBeNull();
+
+  await save({ image: file(PHOTO) });
+  const third = (await key())!;
+  await post(`/events/${id}/delete`, {}, { cookie: await signIn("other@example.com") });
+  expect(await bucket.head(third)).not.toBeNull();
+  await post(`/events/${id}/delete`, {}, { cookie });
+  await expect.poll(() => bucket.head(third)).toBeNull();
+});
+
+test("metadata is stripped from pictures, which still open", async () => {
+  const before = bytes((env as any).WEBP);
+  const after = stripMetadata(before);
+  const text = (data: Uint8Array) => new TextDecoder("latin1").decode(data);
+  for (const chunk of ["EXIF", "XMP "]) {
+    expect(text(before)).toContain(chunk);
+    expect(text(after)).not.toContain(chunk);
+  }
+  expect(text(after)).toContain("ICCP"); // Colors stay right.
+  expect(new DataView(after.buffer).getUint32(4, true)).toBe(after.length - 8);
+  expect(after[20]! & 0b1100).toBe(0);
+  expect(await size(after)).toMatchObject({ format: "image/webp", width: 2, height: 2 });
 });

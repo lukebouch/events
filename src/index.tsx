@@ -6,7 +6,9 @@ import { createLoginToken, isHostEmail, redeemLoginToken, requireHost, signOut, 
 import { sendLoginLink, sendPromoted, sendReplyLink } from "./email";
 import {
   blankEvent, deleteEvent, getHostEvent, getPublicEvent, isPublished, listEvents, parseEventForm, saveEvent, validateEvent,
+  type Errors, type EventFields, type EventRow,
 } from "./events";
+import { deleteImage, parseImage, storeImage } from "./images";
 import {
   createRsvp, getRsvpByEmail, getRsvpByToken, headcount, listRsvps, parseRsvpForm, promoteRsvp, removeRsvp, updateRsvp,
   validateRsvp, type RsvpFields, type RsvpStatus,
@@ -26,6 +28,7 @@ app.use(secureHeaders({
   contentSecurityPolicy: {
     defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], frameAncestors: ["'none'"],
     formAction: ["'self'"], baseUri: ["'none'"], objectSrc: ["'none'"],
+    imgSrc: ["'self'", "blob:"], // The event form previews a picture before it's uploaded.
   },
 }));
 
@@ -127,6 +130,25 @@ app.get("/", async (c) => {
   return c.html(<EventsPage host={c.var.host} tab={tab} groups={groups} origin={origin(c)} />);
 });
 
+/** Adds picture problems to the form's errors. Browsers clear file inputs, so a good picture must be chosen again too. */
+function withImageErrors(errors: Errors, image: { upload?: File; error?: string }): Errors {
+  if (image.error) return { ...errors, image: image.error };
+  return image.upload && Object.keys(errors).length ? { ...errors, image: "Choose your picture again. It wasn't saved." } : errors;
+}
+
+/** Saves an event along with its new picture, if any, and deletes the picture it replaces. Returns null, saving nothing, if the picture can't be converted. */
+async function saveWithImage(c: Ctx, f: EventFields, status: EventRow["status"], opts: { upload?: File; remove?: boolean; event?: EventRow }) {
+  const { upload, remove, event } = opts;
+  const old = event?.image ?? null;
+  const image = upload ? await storeImage(c.env, upload) : remove ? null : old;
+  if (upload && !image) return null;
+  const id = await saveEvent(c.env.DB, c.var.host.id, f, status, image, event);
+  if (old && old !== image) c.executionCtx.waitUntil(deleteImage(c.env, old));
+  return id;
+}
+
+const BAD_IMAGE: Errors = { image: "We couldn't process this picture. Try again, or choose another one." };
+
 app.get("/events/new", (c) => {
   const tz = (c.req.raw.cf?.timezone as string | undefined) ?? "UTC";
   return c.html(<EventFormPage host={c.var.host} fields={blankEvent(tz)} errors={{}} />);
@@ -136,9 +158,11 @@ app.post("/events/new", async (c) => {
   const form = await c.req.formData();
   const fields = parseEventForm(form);
   const publish = form.get("action") === "publish";
-  const errors = validateEvent(fields, { publish });
+  const image = await parseImage(form);
+  const errors = withImageErrors(validateEvent(fields, { publish }), image);
   if (Object.keys(errors).length) return c.html(<EventFormPage host={c.var.host} fields={fields} errors={errors} />, 422);
-  const id = await saveEvent(c.env.DB, c.var.host.id, fields, publish ? "published" : "draft");
+  const id = await saveWithImage(c, fields, publish ? "published" : "draft", image);
+  if (!id) return c.html(<EventFormPage host={c.var.host} fields={fields} errors={BAD_IMAGE} />, 422);
   return c.redirect(publish ? `/events/${id}` : "/?tab=drafts", 303);
 });
 
@@ -165,14 +189,18 @@ app.post("/events/:id/edit", async (c) => {
   const fields = parseEventForm(form);
   const publish = event.status === "published" || form.get("action") === "publish";
   const going = headcount(await listRsvps(c.env.DB, event.id), "going");
-  const errors = validateEvent(fields, { publish, going });
-  if (Object.keys(errors).length) return c.html(<EventFormPage host={c.var.host} fields={fields} errors={errors} event={event} />, 422);
-  await saveEvent(c.env.DB, c.var.host.id, fields, publish ? "published" : "draft", event);
+  const image = await parseImage(form);
+  const remove = form.has("remove_image");
+  const errors = withImageErrors(validateEvent(fields, { publish, going }), image);
+  if (Object.keys(errors).length) return c.html(<EventFormPage host={c.var.host} fields={fields} errors={errors} event={event} removeImage={remove} />, 422);
+  const id = await saveWithImage(c, fields, publish ? "published" : "draft", { ...image, remove, event });
+  if (!id) return c.html(<EventFormPage host={c.var.host} fields={fields} errors={BAD_IMAGE} event={event} removeImage={remove} />, 422);
   return c.redirect(publish ? `/events/${event.id}` : "/?tab=drafts", 303);
 });
 
 app.post("/events/:id/delete", async (c) => {
-  await deleteEvent(c.env.DB, c.var.host.id, c.req.param("id"));
+  const deleted = await deleteEvent(c.env.DB, c.var.host.id, c.req.param("id"));
+  if (deleted?.image) c.executionCtx.waitUntil(deleteImage(c.env, deleted.image));
   return c.redirect("/", 303);
 });
 
@@ -198,6 +226,16 @@ app.post("/events/:id/guests/:guest/remove", async (c) => {
 // --- Guest pages ---
 
 const BLANK_RSVP: RsvpFields = { name: "", email: "", status: "going", extra_guests: 0, note: "" };
+
+app.get("/images/:key", async (c) => {
+  const image = await c.env.UPLOADS.get(c.req.param("key"));
+  if (!image) return notFound(c);
+  return c.body(image.body, 200, {
+    "Content-Type": image.httpMetadata?.contentType ?? "application/octet-stream",
+    "Content-Length": String(image.size),
+    "Cache-Control": "public, max-age=31536000, immutable",
+  });
+});
 
 app.get("/r/:slug", async (c) => {
   const event = await getPublicEvent(c.env.DB, c.req.param("slug"));

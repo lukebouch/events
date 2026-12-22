@@ -1,4 +1,5 @@
 import { splitLocation, type PublicEvent } from "../events";
+import { imageUrl, smallImageUrl } from "../images";
 import { headcount, type Rsvp, type RsvpErrors, type RsvpFields } from "../rsvps";
 import { fmtDate, fmtRange, tzAbbrev } from "../time";
 import { Icon, type IconName } from "./icons";
@@ -30,6 +31,11 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
       </header>
       <main class="mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-10 px-5 py-10 min-[1320px]:px-0 lg:grid-cols-[1fr_360px]">
         <div class="min-w-0">
+          {e.image && (
+            <a href={imageUrl(e.image)} target="_blank" class="mb-8 block w-fit rounded-xl" title="Open full size">
+              <img src={smallImageUrl(e.image)} alt={`Promo graphic for ${e.name}`} class="max-h-140 max-w-full rounded-xl border border-zinc-200" />
+            </a>
+          )}
           <div class="w-14 overflow-hidden rounded-lg border border-zinc-200 text-center">
             <p class="border-b border-zinc-200 bg-zinc-50 py-0.5 text-xs text-zinc-500">{fmtDate(e.date, { month: "short" })}</p>
             <p class="py-0.5 text-xl font-semibold">{fmtDate(e.date, { day: "numeric" })}</p>

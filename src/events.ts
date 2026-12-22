@@ -6,14 +6,14 @@ export type EventFields = {
   location: string; capacity: number | null; rsvp_by: string; max_extra_guests: number;
 };
 export type EventRow = EventFields & {
-  id: string; host_id: string; slug: string; status: "draft" | "published";
+  id: string; host_id: string; slug: string; status: "draft" | "published"; image: string | null;
   starts_at: number | null; ends_at: number | null; rsvp_closes_at: number | null; created_at: number;
 };
 /** A published event has passed full validation, so its schedule is set. A null capacity means no limit. */
 export type PublishedEvent = EventRow & {
   status: "published"; starts_at: number; ends_at: number; rsvp_closes_at: number;
 };
-export type Errors = Partial<Record<keyof EventFields, string>>;
+export type Errors = Partial<Record<keyof EventFields | "image", string>>;
 
 export const isPublished = (e: EventRow): e is PublishedEvent => e.status === "published";
 
@@ -82,25 +82,25 @@ function slugify(name: string): string {
 }
 
 export async function saveEvent(
-  db: D1Database, hostId: string, f: EventFields, status: "draft" | "published", existing?: EventRow,
+  db: D1Database, hostId: string, f: EventFields, status: "draft" | "published", image: string | null, existing?: EventRow,
 ): Promise<string> {
   const s = schedule(f);
   const values = [
     status, f.name, f.description, f.date, f.start_time, f.end_time, f.timezone, f.location,
-    f.capacity, f.rsvp_by, f.max_extra_guests, s.starts_at, s.ends_at, s.rsvp_closes_at,
+    f.capacity, f.rsvp_by, f.max_extra_guests, s.starts_at, s.ends_at, s.rsvp_closes_at, image,
   ];
   if (existing) {
     await db.prepare(
       `UPDATE events SET status=?, name=?, description=?, date=?, start_time=?, end_time=?, timezone=?, location=?,
-       capacity=?, rsvp_by=?, max_extra_guests=?, starts_at=?, ends_at=?, rsvp_closes_at=? WHERE id=? AND host_id=?`,
+       capacity=?, rsvp_by=?, max_extra_guests=?, starts_at=?, ends_at=?, rsvp_closes_at=?, image=? WHERE id=? AND host_id=?`,
     ).bind(...values, existing.id, hostId).run();
     return existing.id;
   }
   const id = crypto.randomUUID();
   await db.prepare(
     `INSERT INTO events (status, name, description, date, start_time, end_time, timezone, location, capacity, rsvp_by,
-     max_extra_guests, starts_at, ends_at, rsvp_closes_at, id, host_id, slug, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     max_extra_guests, starts_at, ends_at, rsvp_closes_at, image, id, host_id, slug, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).bind(...values, id, hostId, slugify(f.name), Date.now()).run();
   return id;
 }
@@ -125,8 +125,9 @@ export const getPublicEvent = (db: D1Database, slug: string) =>
     "SELECT e.*, h.name AS host_name FROM events e JOIN hosts h ON h.id = e.host_id WHERE slug = ? AND status = 'published'",
   ).bind(slug).first<PublicEvent>();
 
+/** Returns the deleted event's picture key, or null if there was no event. */
 export const deleteEvent = (db: D1Database, hostId: string, id: string) =>
-  db.prepare("DELETE FROM events WHERE id = ? AND host_id = ?").bind(id, hostId).run();
+  db.prepare("DELETE FROM events WHERE id = ? AND host_id = ? RETURNING image").bind(id, hostId).first<Pick<EventRow, "image">>();
 
 /** The single location field reads as "Venue, street, city". */
 export function splitLocation(location: string) {
