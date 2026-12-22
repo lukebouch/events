@@ -35,7 +35,7 @@ export function HostPage({ title, host, children }: PropsWithChildren<{ title: s
           </div>
         </details>
       </header>
-      <main class="mx-auto max-w-[960px] px-5 py-8 min-[1000px]:px-0">{children}</main>
+      <main class="mx-auto max-w-[1280px] px-5 py-8 min-[1320px]:px-0">{children}</main>
     </Page>
   );
 }

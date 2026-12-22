@@ -28,7 +28,7 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
         <span class="font-semibold">Events</span>
         <span class="truncate text-xs text-zinc-500">You were invited by {e.host_name}</span>
       </header>
-      <main class="mx-auto grid max-w-[960px] grid-cols-1 items-start gap-10 px-5 py-10 min-[1000px]:px-0 lg:grid-cols-[1fr_360px]">
+      <main class="mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-10 px-5 py-10 min-[1320px]:px-0 lg:grid-cols-[1fr_360px]">
         <div class="min-w-0">
           <div class="w-14 overflow-hidden rounded-lg border border-zinc-200 text-center">
             <p class="border-b border-zinc-200 bg-zinc-50 py-0.5 text-xs text-zinc-500">{fmtDate(e.date, { month: "short" })}</p>
