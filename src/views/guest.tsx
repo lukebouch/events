@@ -27,7 +27,6 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
     <Page title={e.name}>
       <header class="flex h-16 items-center justify-between gap-4 border-b border-zinc-200 px-5 sm:px-8">
         <span class="font-semibold">Events</span>
-        <span class="truncate text-xs text-zinc-500">You were invited by {e.host_name}</span>
       </header>
       <main class="mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-10 px-5 py-10 min-[1320px]:px-0 lg:grid-cols-[1fr_360px]">
         <div class="min-w-0">
@@ -41,7 +40,6 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
             <p class="py-0.5 text-xl font-semibold">{fmtDate(e.date, { day: "numeric" })}</p>
           </div>
           <h1 class="mt-5 text-[32px] leading-tight font-semibold tracking-tight wrap-anywhere">{e.name}</h1>
-          <p class="mt-3 flex items-center gap-2 text-zinc-500"><Avatar name={e.host_name} class="size-6 text-[10px]" /><span>Hosted by <span class="font-medium text-zinc-800">{e.host_name}</span></span></p>
 
           <ul class="mt-8 divide-y divide-zinc-200 border-y border-zinc-200">
             <Info icon="calendar" title={fmtDate(e.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}>

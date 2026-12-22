@@ -181,7 +181,6 @@ export function EventFormPage(props: { host: Host; fields: EventFields; errors: 
                 {f.date ? fmtDate(f.date, { weekday: "short", month: "short", day: "numeric" }) + (f.start_time ? ` · ${fmtTime(f.start_time)}` : "") : "Date and time"}
               </PreviewLine>
               <PreviewLine icon="pin" name="location">{place || "Location"}</PreviewLine>
-              <li class="flex items-center gap-2"><Icon name="user" />Hosted by {host.name}</li>
             </ul>
             <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-medium" aria-hidden="true">
               <span class="rounded-lg bg-zinc-800 py-2 text-white">Going</span>
