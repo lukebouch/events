@@ -36,7 +36,9 @@ export async function storeImage(env: Env, file: File): Promise<string | null> {
       toWebp(env.IMAGES.input(file.stream()).transform({ width: SMALL_SIDE, height: SMALL_SIDE, fit: "scale-down" }), 80),
     ]);
   } catch (err) {
-    console.error("Couldn't convert a picture", err);
+    // Workers Logs prints only an error's stack, which leaves out why Cloudflare Images refused the picture.
+    const { code, message } = err as ImagesError;
+    console.error("Couldn't convert a picture", { code, message, type: file.type, size: file.size }, err);
     return null;
   }
   const key = crypto.randomUUID();
