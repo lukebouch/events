@@ -1,2 +1,5 @@
-# Copy to .dev.vars. Overrides the values in wrangler.jsonc when running locally.
+# Copy to .dev.vars. In production these are secrets on the Worker.
+# Comma-separated emails that may sign in and host events.
 ALLOWED_HOSTS="you@example.com"
+# Must be on a domain onboarded to Cloudflare Email Service. Any address works locally.
+EMAIL_FROM="events@example.com"

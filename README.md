@@ -21,13 +21,18 @@ No email is sent locally. After you ask for a sign-in link, the terminal prints 
 You need the Workers Paid plan and a domain that uses Cloudflare DNS.
 
 1. In the dashboard, go to **Compute > Email Service > Email Sending** and onboard your domain. If it has no DMARC record, Cloudflare adds one with `p=reject`. If you already send email from this domain through another provider, make sure that mail passes SPF or DKIM first, or it may be rejected.
-2. Run `npx wrangler login`, then `npx wrangler d1 create events`.
-3. In `wrangler.jsonc`:
-   - replace `database_id` with the ID from step 2
-   - set `EMAIL_FROM` to an address on your domain
-   - set `ALLOWED_HOSTS` to the emails that may host events
-   - add `"routes": [{ "pattern": "events.yourdomain.com", "custom_domain": true }]`
-4. Run `npm run deploy`.
+2. Create a D1 database named `events` and copy its ID.
+3. Create an API token from the **Edit Cloudflare Workers** template and add **Account > D1 > Edit**.
+4. Import this repo under **Workers & Pages** with the name `events`. In **Settings > Build**, set:
+   - deploy command: `npm run deploy`
+   - API token: the one from step 3
+   - build variable `D1_DATABASE_ID`: the ID from step 2
+5. In **Settings > Variables and Secrets**, add these as secrets:
+   - `ALLOWED_HOSTS`: comma-separated emails that may sign in and host events
+   - `EMAIL_FROM`: the sending address, on the domain from step 1
+6. In **Settings > Domains & Routes**, add your custom domain.
+
+Pushing to `main` applies new migrations and deploys.
 
 ## Layout
 

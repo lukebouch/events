@@ -13,7 +13,7 @@ ${lines.map((l) => html`<p>${l}</p>`)}
 </div>`;
   try {
     await env.EMAIL.send({
-      to, subject, from: { email: env.EMAIL_FROM as string, name: "Events" },
+      to, subject, from: { email: env.EMAIL_FROM, name: "Events" },
       html: String(body), text: [...lines, `${action.label}: ${action.url}`].join("\n\n"),
     });
   } catch (err) {

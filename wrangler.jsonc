@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "events",
-      // Replace with the ID printed by `npx wrangler d1 create events`.
+      // Placeholder. scripts/deploy.mjs fills it in from D1_DATABASE_ID.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
@@ -19,10 +19,7 @@
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
-  "vars": {
-    // Comma-separated emails that may sign in and host events.
-    "ALLOWED_HOSTS": "",
-    // Must be on a domain onboarded to Cloudflare Email Service.
-    "EMAIL_FROM": "events@example.com"
-  }
+  // ALLOWED_HOSTS and EMAIL_FROM are set on the Worker in the dashboard, not here.
+  // This stops a deploy from removing them if they're plain variables rather than secrets.
+  "keep_vars": true
 }

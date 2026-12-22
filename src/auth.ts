@@ -11,7 +11,7 @@ const LOGIN_TTL = 15 * 60_000;
 const SESSION_TTL = 30 * 86_400_000;
 
 export function isAllowedHost(env: Env, email: string): boolean {
-  return (env.ALLOWED_HOSTS as string).split(",").some((e) => e.trim().toLowerCase() === email);
+  return (env.ALLOWED_HOSTS ?? "").split(",").some((e) => e.trim().toLowerCase() === email);
 }
 
 export async function createLoginToken(db: D1Database, email: string): Promise<string> {
