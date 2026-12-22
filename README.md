@@ -8,7 +8,7 @@ Create events, share an RSVP link, and track who's coming. Runs on Cloudflare Wo
 
 ```sh
 npm install
-cp .dev.vars.example .dev.vars   # put your email in ALLOWED_HOSTS
+cp .dev.vars.example .dev.vars   # put your email in HOST_EMAILS
 npm run dev
 ```
 
@@ -28,7 +28,7 @@ You need the Workers Paid plan and a domain that uses Cloudflare DNS.
    - API token: the one from step 3
    - build variable `D1_DATABASE_ID`: the ID from step 2
 5. In **Settings > Variables and Secrets**, add these as secrets:
-   - `ALLOWED_HOSTS`: comma-separated emails that may sign in and host events
+   - `HOST_EMAILS`: comma-separated emails that may sign in and host events
    - `EMAIL_FROM`: the sending address, on the domain from step 1
 6. In **Settings > Domains & Routes**, add your custom domain.
 

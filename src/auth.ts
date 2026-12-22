@@ -10,8 +10,8 @@ const COOKIE = "session";
 const LOGIN_TTL = 15 * 60_000;
 const SESSION_TTL = 30 * 86_400_000;
 
-export function isAllowedHost(env: Env, email: string): boolean {
-  return (env.ALLOWED_HOSTS ?? "").split(",").some((e) => e.trim().toLowerCase() === email);
+export function isHostEmail(env: Env, email: string): boolean {
+  return (env.HOST_EMAILS ?? "").split(",").some((e) => e.trim().toLowerCase() === email);
 }
 
 export async function createLoginToken(db: D1Database, email: string): Promise<string> {
@@ -62,7 +62,7 @@ export const requireHost = createMiddleware<AppEnv>(async (c, next) => {
       ).bind(await hashToken(token), Date.now()).first<Host>()
     : null;
   // Checked on every request, so taking someone off the list locks them out at once.
-  if (!host || !isAllowedHost(c.env, host.email)) return c.redirect("/login");
+  if (!host || !isHostEmail(c.env, host.email)) return c.redirect("/login");
   c.set("host", host);
   if (!host.name && c.req.path !== "/profile") return c.redirect("/profile");
   c.header("Cache-Control", "private, no-store");

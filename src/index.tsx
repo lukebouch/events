@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
 import type { Context } from "hono";
-import { createLoginToken, isAllowedHost, redeemLoginToken, requireHost, signOut, type AppEnv } from "./auth";
+import { createLoginToken, isHostEmail, redeemLoginToken, requireHost, signOut, type AppEnv } from "./auth";
 import { sendLoginLink, sendPromoted, sendReplyLink } from "./email";
 import {
   blankEvent, deleteEvent, getHostEvent, getPublicEvent, isPublished, listEvents, parseEventForm, saveEvent, validateEvent,
@@ -65,7 +65,7 @@ app.post("/login", async (c) => {
     return c.html(<LoginPage email={email} error="Too many tries. Wait a minute and try again." />, 429);
   }
   // Same answer either way, so this page doesn't reveal who is a host.
-  if (isAllowedHost(c.env, email)) {
+  if (isHostEmail(c.env, email)) {
     const url = origin(c);
     c.executionCtx.waitUntil(createLoginToken(c.env.DB, email).then((t) => sendLoginLink(c.env, email, `${url}/login/${t}`)));
   }

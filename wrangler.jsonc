@@ -19,7 +19,7 @@
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
-  // ALLOWED_HOSTS and EMAIL_FROM are set on the Worker in the dashboard, not here.
+  // HOST_EMAILS and EMAIL_FROM are set on the Worker in the dashboard, not here.
   // This stops a deploy from removing them if they're plain variables rather than secrets.
   "keep_vars": true
 }
