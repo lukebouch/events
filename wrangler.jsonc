@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "events",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "npm run css", "watch_dir": "src" },
+  "assets": { "directory": "./public" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "events",
+      // Replace with the ID printed by `npx wrangler d1 create events`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "send_email": [{ "name": "EMAIL" }],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "vars": {
+    // Comma-separated emails that may sign in and host events.
+    "ALLOWED_HOSTS": "",
+    // Must be on a domain onboarded to Cloudflare Email Service.
+    "EMAIL_FROM": "events@example.com"
+  }
+}

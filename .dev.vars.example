@@ -1,0 +1,2 @@
+# Copy to .dev.vars. Overrides the values in wrangler.jsonc when running locally.
+ALLOWED_HOSTS="you@example.com"
