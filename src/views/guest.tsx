@@ -30,11 +30,6 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
       </header>
       <main class="mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-10 px-5 py-10 min-[1320px]:px-0 lg:grid-cols-[1fr_360px]">
         <div class="min-w-0">
-          {e.image && (
-            <a href={imageUrl(e.image)} target="_blank" class="mb-8 block w-fit rounded-xl" title="Open full size">
-              <img src={smallImageUrl(e.image)} alt={`Promo graphic for ${e.name}`} class="max-h-140 max-w-full rounded-xl border border-zinc-200" />
-            </a>
-          )}
           <div class="w-14 overflow-hidden rounded-lg border border-zinc-200 text-center">
             <p class="border-b border-zinc-200 bg-zinc-50 py-0.5 text-xs text-zinc-500">{fmtDate(e.date, { month: "short" })}</p>
             <p class="py-0.5 text-xl font-semibold">{fmtDate(e.date, { day: "numeric" })}</p>
@@ -69,7 +64,12 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
           )}
         </div>
 
-        <section class="rounded-xl border border-zinc-200 p-6" aria-labelledby="rsvp-title">
+        <section class="overflow-hidden rounded-xl border border-zinc-200 p-6" aria-labelledby="rsvp-title">
+          {e.image && (
+            <a href={imageUrl(e.image)} target="_blank" class="-mx-6 -mt-6 mb-5 block border-b border-zinc-200 bg-zinc-50 focus-visible:-outline-offset-2" title="Open full size">
+              <img src={smallImageUrl(e.image)} alt={`Promo graphic for ${e.name}`} class="aspect-video w-full object-cover" />
+            </a>
+          )}
           {notice && <Notice error={notice.error}>{notice.text}</Notice>}
           <h2 id="rsvp-title" class="text-base font-semibold">{mine ? "Your reply" : closed ? "RSVPs are closed" : "Are you coming?"}</h2>
           <p class="mt-1 text-zinc-500">
