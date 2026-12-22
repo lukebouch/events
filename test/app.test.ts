@@ -162,7 +162,7 @@ test("guest text is escaped", async () => {
 });
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-const PHOTO = bytes((env as any).PHOTO); // 1600x800 pixels, with a GPS position and a tag that turns it upright.
+const PHOTO = bytes((env as any).PHOTO); // 4096x2048 pixels, with a GPS position and a tag that turns it upright.
 const PNG_START = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const size = async (data: Uint8Array<ArrayBuffer>) => (env as any).IMAGES.info(new Blob([data]).stream());
 const bucket = (env as any).UPLOADS as R2Bucket;
@@ -181,15 +181,16 @@ test("an event's picture is public, replaceable, removable, and deleted with the
   expect((await save({ image: file(PHOTO) })).status).toBe(303);
   const first = (await key())!;
   expect(await (await call(`/r/${slug}`)).text()).toContain(`/images/${first}-small`);
-  for (const [path, width, height] of [[first, 800, 1600], [`${first}-small`, 600, 1200]] as const) {
+  for (const [path, width, height] of [[first, 2048, 4096], [`${first}-small`, 1920, 3840]] as const) {
     const served = await call(`/images/${path}`);
     expect(served.headers.get("content-type")).toBe("image/webp");
     expect(await size(new Uint8Array(await served.arrayBuffer()))).toMatchObject({ width, height });
   }
 
-  // Browsers send an empty file when none is chosen.
-  await save({ image: new File([], "") });
+  // Browsers send an empty file when none is chosen. The saved picture can still be repositioned.
+  await save({ image: new File([], ""), image_position: "20" });
   expect(await key()).toBe(first);
+  expect(await (await call(`/r/${slug}`)).text()).toContain("object-position:20% 20%");
 
   // A web page posing as a picture, a broken picture, a huge file, and a good picture beside another mistake all save nothing.
   expect((await save({ image: file(new TextEncoder().encode("<script>x</script>")) })).status).toBe(422);

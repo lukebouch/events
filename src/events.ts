@@ -4,6 +4,8 @@ import { shortId } from "./tokens";
 export type EventFields = {
   name: string; description: string; date: string; start_time: string; end_time: string; timezone: string;
   location: string; capacity: number | null; rsvp_by: string; max_extra_guests: number;
+  /** Which part of the picture its banner shows, from 0 (top or left) to 100 (bottom or right). */
+  image_position: number;
 };
 export type EventRow = EventFields & {
   id: string; host_id: string; slug: string; status: "draft" | "published"; image: string | null;
@@ -20,7 +22,7 @@ export const isPublished = (e: EventRow): e is PublishedEvent => e.status === "p
 export function blankEvent(timezone: string): EventFields {
   return {
     name: "", description: "", date: "", start_time: "", end_time: "", timezone,
-    location: "", capacity: null, rsvp_by: "", max_extra_guests: 1,
+    location: "", capacity: null, rsvp_by: "", max_extra_guests: 1, image_position: 50,
   };
 }
 
@@ -34,6 +36,7 @@ export function parseEventForm(form: FormData): EventFields {
     capacity: text("capacity") ? int("capacity") ?? NaN : null,
     rsvp_by: text("rsvp_by"),
     max_extra_guests: int("max_extra_guests") ?? 0,
+    image_position: Math.round(Math.min(Math.max(Number(text("image_position") || 50) || 0, 0), 100)),
   };
 }
 
@@ -87,20 +90,21 @@ export async function saveEvent(
   const s = schedule(f);
   const values = [
     status, f.name, f.description, f.date, f.start_time, f.end_time, f.timezone, f.location,
-    f.capacity, f.rsvp_by, f.max_extra_guests, s.starts_at, s.ends_at, s.rsvp_closes_at, image,
+    f.capacity, f.rsvp_by, f.max_extra_guests, s.starts_at, s.ends_at, s.rsvp_closes_at, image, f.image_position,
   ];
   if (existing) {
     await db.prepare(
       `UPDATE events SET status=?, name=?, description=?, date=?, start_time=?, end_time=?, timezone=?, location=?,
-       capacity=?, rsvp_by=?, max_extra_guests=?, starts_at=?, ends_at=?, rsvp_closes_at=?, image=? WHERE id=? AND host_id=?`,
+       capacity=?, rsvp_by=?, max_extra_guests=?, starts_at=?, ends_at=?, rsvp_closes_at=?, image=?, image_position=?
+       WHERE id=? AND host_id=?`,
     ).bind(...values, existing.id, hostId).run();
     return existing.id;
   }
   const id = crypto.randomUUID();
   await db.prepare(
     `INSERT INTO events (status, name, description, date, start_time, end_time, timezone, location, capacity, rsvp_by,
-     max_extra_guests, starts_at, ends_at, rsvp_closes_at, image, id, host_id, slug, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     max_extra_guests, starts_at, ends_at, rsvp_closes_at, image, image_position, id, host_id, slug, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).bind(...values, id, hostId, slugify(f.name), Date.now()).run();
   return id;
 }

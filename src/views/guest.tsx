@@ -1,5 +1,5 @@
 import { splitLocation, type PublicEvent } from "../events";
-import { imageUrl, smallImageUrl } from "../images";
+import { cropStyle, imageUrl, smallImageUrl } from "../images";
 import { headcount, type Rsvp, type RsvpErrors, type RsvpFields } from "../rsvps";
 import { fmtDate, fmtRange, tzAbbrev } from "../time";
 import { Icon, type IconName } from "./icons";
@@ -29,6 +29,11 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
         <span class="font-semibold">Events</span>
       </header>
       <main class="mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-10 px-5 py-10 min-[1320px]:px-0 lg:grid-cols-[1fr_360px]">
+        {e.image && (
+          <a href={imageUrl(e.image)} target="_blank" class="col-span-full rounded-xl" title="Open full size">
+            <img src={smallImageUrl(e.image)} alt={`Promo graphic for ${e.name}`} class="aspect-3/1 w-full rounded-xl border border-zinc-200 bg-zinc-50 object-cover" style={cropStyle(e.image_position)} />
+          </a>
+        )}
         <div class="min-w-0">
           <div class="w-14 overflow-hidden rounded-lg border border-zinc-200 text-center">
             <p class="border-b border-zinc-200 bg-zinc-50 py-0.5 text-xs text-zinc-500">{fmtDate(e.date, { month: "short" })}</p>
@@ -64,12 +69,7 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
           )}
         </div>
 
-        <section class="overflow-hidden rounded-xl border border-zinc-200 p-6" aria-labelledby="rsvp-title">
-          {e.image && (
-            <a href={imageUrl(e.image)} target="_blank" class="-mx-6 -mt-6 mb-5 block border-b border-zinc-200 bg-zinc-50 focus-visible:-outline-offset-2" title="Open full size">
-              <img src={smallImageUrl(e.image)} alt={`Promo graphic for ${e.name}`} class="aspect-video w-full object-cover" />
-            </a>
-          )}
+        <section class="rounded-xl border border-zinc-200 p-6" aria-labelledby="rsvp-title">
           {notice && <Notice error={notice.error}>{notice.text}</Notice>}
           <h2 id="rsvp-title" class="text-base font-semibold">{mine ? "Your reply" : closed ? "RSVPs are closed" : "Are you coming?"}</h2>
           <p class="mt-1 text-zinc-500">

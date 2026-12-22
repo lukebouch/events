@@ -1,6 +1,6 @@
 const MAX_BYTES = 10 * 1024 * 1024;
-/** Longest side of the small copy: sharp on phones and for the RSVP page's column. */
-const SMALL_SIDE = 1200;
+/** Width of the small copy: sharp enough for the RSVP page's banner, which is up to 1280px wide. */
+const SMALL_WIDTH = 1920;
 
 /** File types hosts may upload, recognized by content because browsers guess the type from the file name. */
 const SIGNATURES: [type: string, pattern: RegExp][] = [
@@ -23,6 +23,8 @@ export async function parseImage(form: FormData): Promise<{ upload?: File; error
 const smallKey = (key: string) => `${key}-small`;
 export const imageUrl = (key: string) => `/images/${key}`;
 export const smallImageUrl = (key: string) => imageUrl(smallKey(key));
+/** Style that crops a picture to the part its host chose. Only one axis overflows, so one number covers both. */
+export const cropStyle = (position: number) => `object-position:${position}% ${position}%`;
 
 /**
  * Stores a full-size and a small copy of a picture, both without metadata. The upload itself is never stored.
@@ -33,7 +35,7 @@ export async function storeImage(env: Env, file: File): Promise<string | null> {
   try {
     [full, small] = await Promise.all([
       toWebp(env.IMAGES.input(file.stream()), 90),
-      toWebp(env.IMAGES.input(file.stream()).transform({ width: SMALL_SIDE, height: SMALL_SIDE, fit: "scale-down" }), 80),
+      toWebp(env.IMAGES.input(file.stream()).transform({ width: SMALL_WIDTH, fit: "scale-down" }), 80),
     ]);
   } catch (err) {
     // Workers Logs prints only an error's stack, which leaves out why Cloudflare Images refused the picture.

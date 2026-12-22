@@ -1,6 +1,6 @@
 import type { Host } from "../auth";
 import { splitLocation, type Errors, type EventFields, type EventRow, type EventWithGoing, type PublishedEvent } from "../events";
-import { IMAGE_TYPES, smallImageUrl } from "../images";
+import { cropStyle, IMAGE_TYPES, smallImageUrl } from "../images";
 import { headcount, type Rsvp, type RsvpStatus } from "../rsvps";
 import { fmtDate, fmtRange, fmtTime, timeAgo, tzAbbrev } from "../time";
 import { Icon, type IconName } from "./icons";
@@ -92,6 +92,8 @@ const TIMEZONES = [...new Set([...Intl.supportedValuesOf("timeZone"), "UTC"])];
 export function EventFormPage(props: { host: Host; fields: EventFields; errors: Errors; event?: EventRow; removeImage?: boolean }) {
   const { host, fields: f, errors: e, event, removeImage } = props;
   const image = event?.image ? smallImageUrl(event.image) : undefined;
+  // A picture that was turned down takes its position with it.
+  const position = e.image && event ? event.image_position : f.image_position;
   const published = event?.status === "published";
   const title = event ? "Edit event" : "Create event";
   const place = splitLocation(f.location).short;
@@ -125,8 +127,14 @@ export function EventFormPage(props: { host: Host; fields: EventFields; errors: 
               <Field label="Description" for="description" error={e.description}>
                 <div class="field py-2.5"><textarea id="description" name="description" rows={3} class="field-sizing-content min-h-15 w-full resize-none" {...invalid("description", e.description)}>{f.description}</textarea></div>
               </Field>
-              <Field label="Picture" for="image" optional error={e.image} hint="A promo graphic to show on the RSVP page. Up to 10 MB.">
+              <Field label="Picture" for="image" optional error={e.image} hint="A wide banner for the RSVP page, cropped to 3:1. 1920 × 640 fits exactly. Up to 10 MB.">
                 <div class="field"><input id="image" name="image" type="file" accept={IMAGE_TYPES} class="w-full cursor-pointer text-zinc-500 file:mr-3 file:cursor-pointer file:font-medium file:text-zinc-800" {...invalid("image", e.image)} /></div>
+                <div data-banner hidden={!image || removeImage} class="relative mt-2.5 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-zinc-800">
+                  <img data-preview-image data-saved={image} src={removeImage ? undefined : image} alt="" draggable={false} class="aspect-3/1 w-full object-cover select-none" style={cropStyle(position)} />
+                  {/* app.js shows these when the picture needs cropping. Dragging sets the range; arrow keys work too. */}
+                  <input type="range" name="image_position" min="0" max="100" step="any" value={position} hidden aria-label="Banner position" class="sr-only" />
+                  <span data-drag-hint hidden aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-fit rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-white">Drag to reposition</span>
+                </div>
                 {image && <label class="mt-2.5 flex w-fit cursor-pointer items-center gap-2"><input type="checkbox" name="remove_image" checked={removeImage} class="size-4 accent-zinc-800" />Remove current picture</label>}
               </Field>
             </section>
@@ -174,7 +182,7 @@ export function EventFormPage(props: { host: Host; fields: EventFields; errors: 
             <div class="flex justify-between text-xs text-zinc-500">
               <span>Guest preview</span><span data-preview="capacity">{f.capacity ? `${f.capacity} spots` : ""}</span>
             </div>
-            <img data-preview-image data-saved={image} src={removeImage ? undefined : image} hidden={!image || removeImage} alt="" class="mt-4 max-h-80 max-w-full rounded-lg border border-zinc-200" />
+            <img data-preview-image data-saved={image} src={removeImage ? undefined : image} hidden={!image || removeImage} alt="" class="mt-4 aspect-3/1 w-full rounded-lg border border-zinc-200 object-cover" style={cropStyle(position)} />
             <p class="mt-4 text-base font-semibold wrap-anywhere" data-preview="name">{f.name || "Untitled event"}</p>
             <ul class="mt-3 space-y-2 text-zinc-500">
               <PreviewLine icon="calendar" name="when">

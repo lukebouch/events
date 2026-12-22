@@ -58,13 +58,61 @@ document.addEventListener("input", (e) => {
 
 /** Previews the chosen picture, or the saved one unless it's being removed. */
 function refreshImage(form) {
-  const img = form.querySelector("[data-preview-image]");
+  const imgs = form.querySelectorAll("[data-preview-image]");
   const file = form.elements.image.files[0];
-  const src = file ? URL.createObjectURL(file) : form.elements.remove_image?.checked ? "" : img.dataset.saved;
-  URL.revokeObjectURL(img.src);
-  if (src) img.src = src;
-  else img.removeAttribute("src");
-  img.hidden = !src;
+  const src = file ? URL.createObjectURL(file) : form.elements.remove_image?.checked ? "" : imgs[0].dataset.saved;
+  URL.revokeObjectURL(imgs[0].src);
+  for (const img of imgs) {
+    if (src) img.src = src;
+    else img.removeAttribute("src");
+    img.hidden = !src;
+  }
+  form.querySelector("[data-banner]").hidden = !src;
+}
+
+/** Lets hosts drag a picture to choose which part its banner shows. */
+function setUpBanner(banner) {
+  const img = banner.querySelector("img");
+  const range = banner.querySelector("input");
+  const hint = banner.querySelector("[data-drag-hint]");
+  let drag;
+
+  /** How far the picture sticks out of the banner. One side is always 0, give or take rounding. */
+  const overflow = () => {
+    const { clientWidth: w, clientHeight: h, naturalWidth, naturalHeight } = img;
+    const scale = Math.max(w / naturalWidth, h / naturalHeight);
+    return { x: naturalWidth * scale - w, y: naturalHeight * scale - h };
+  };
+  const show = () => {
+    for (const el of range.form.querySelectorAll("[data-preview-image]")) el.style.objectPosition = `${range.value}% ${range.value}%`;
+  };
+
+  img.addEventListener("load", () => {
+    const { x, y } = overflow();
+    const crops = Math.max(x, y) >= 1;
+    range.hidden = hint.hidden = !crops;
+    for (const name of ["cursor-grab", "active:cursor-grabbing", "touch-none"]) banner.classList.toggle(name, crops);
+  });
+  range.addEventListener("input", show);
+  range.form.elements.image.addEventListener("change", () => {
+    range.value = range.form.elements.image.files.length ? 50 : range.defaultValue; // A new picture starts in the middle.
+    show();
+  });
+  img.addEventListener("pointerdown", (e) => {
+    if (range.hidden || e.button) return;
+    const { x, y } = overflow();
+    drag = { axis: x > y ? "clientX" : "clientY", size: Math.max(x, y), value: Number(range.value) };
+    drag.start = e[drag.axis];
+    img.setPointerCapture(e.pointerId);
+  });
+  img.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    range.value = drag.value - ((e[drag.axis] - drag.start) / drag.size) * 100;
+    hint.hidden = true;
+    show();
+  });
+  img.addEventListener("lostpointercapture", () => (drag = undefined));
+  show();
 }
 
 function refreshEventForm(form) {
@@ -231,6 +279,7 @@ function setUpDatePicker(root) {
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-date-picker]").forEach(setUpDatePicker);
   document.querySelectorAll("[data-time-picker]").forEach(setUpTimePicker);
+  document.querySelectorAll("[data-banner]").forEach(setUpBanner);
 });
 
 // Browsers may restore typed values when you come back to the form.
