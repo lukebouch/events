@@ -37,12 +37,27 @@
   .field:has([aria-invalid="true"]) { @apply border-red-600; }
   .field :is(input, textarea, select) { @apply min-w-0 bg-transparent outline-none placeholder:text-zinc-400 max-sm:text-base; }
 
-  /* With JS, date and time inputs show a friendly label until they are focused. */
-  .picker { @apply relative grid items-center; }
-  .picker > * { grid-area: 1 / 1; }
-  .picker > [data-face] { display: none; }
-  .js .picker:not(:focus-within) > [data-face] { @apply pointer-events-none block; }
-  .js .picker:not(:focus-within) > input { @apply absolute inset-0 w-full opacity-0; }
+  /* With JS, a button and popup stand in for native date and time inputs. The button fills the picker. */
+  .picker { @apply relative; anchor-name: --picker; anchor-scope: --picker; }
+  .picker-button { @apply hidden h-full w-full rounded-sm text-left whitespace-nowrap outline-none max-sm:text-base after:absolute after:inset-0; }
+  .js .picker input { @apply hidden; }
+  .js .picker-button { @apply block; }
+  [data-time-picker] > .picker-button:focus-visible { @apply underline underline-offset-4; }
+
+  /* Browsers without anchor positioning center the popup on screen. */
+  .popup { @apply m-auto rounded-xl border border-zinc-200 bg-white text-zinc-800 shadow-lg; }
+  @supports (position-area: bottom span-right) {
+    .popup { @apply inset-auto mx-0 my-1; position-anchor: --picker; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+  }
+  .time-list { @apply max-h-64 w-40 overflow-y-auto overscroll-contain p-1; }
+  .time-list button { @apply block w-full rounded-md px-2.5 py-1.5 text-left tabular-nums hover:bg-zinc-100; }
+  .time-list button[aria-selected="true"] { @apply bg-zinc-800 text-white hover:bg-zinc-700; }
+  .calendar-nav { @apply grid size-9 place-items-center rounded-lg hover:bg-zinc-100; }
+  [data-days] td { @apply p-0; }
+  .day { @apply grid size-9 place-items-center rounded-lg tabular-nums hover:bg-zinc-100; }
+  .day[data-outside] { @apply text-zinc-400; }
+  .day[aria-current] { @apply font-semibold ring-1 ring-zinc-300 ring-inset; }
+  [aria-selected="true"] > .day { @apply bg-zinc-800 text-white ring-0 hover:bg-zinc-700; }
 
   .tab { @apply -mb-px border-b-2 border-transparent pb-3 font-medium text-zinc-500 hover:text-zinc-800; }
   .tab[aria-current] { @apply border-zinc-800 text-zinc-800; }

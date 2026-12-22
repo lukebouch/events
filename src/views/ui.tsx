@@ -92,12 +92,57 @@ export const FieldError = ({ id, children }: PropsWithChildren<{ id: string }>) 
 export const invalid = (id: string, error?: string) =>
   error ? { "aria-invalid": "true" as const, "aria-describedby": `${id}-error` } : {};
 
-export function Picker(props: { type: "date" | "time"; name: string; value: string; face: string; label?: string; error?: string }) {
+type PickerProps = { name: string; label: string; value: string; face: string; error?: string };
+
+/** A native input that app.js swaps for a button and popup. The input still holds the value. */
+const PickerControl = ({ name, label, value, face, error, type, popup }: PickerProps & { type: "date" | "time"; popup: "dialog" | "listbox" }) => (
+  <>
+    <input type={type} id={name} name={name} value={value} aria-label={label} {...invalid(name, error)} />
+    <button type="button" id={`${name}-button`} class="picker-button" popovertarget={`${name}-popup`} aria-haspopup={popup} aria-labelledby={`${name}-label ${name}-face`} {...invalid(name, error)}>
+      <span id={`${name}-label`} class="sr-only">{label}</span>
+      <span id={`${name}-face`} data-face class={value ? "" : "text-zinc-400"}>{face}</span>
+    </button>
+  </>
+);
+
+/** `after` names the start time input, which makes this an optional end time. */
+export function TimePicker({ after, ...props }: PickerProps & { after?: string }) {
   return (
-    <span class={`picker ${props.type === "date" ? "grow" : ""}`}>
-      <span data-face class={props.value ? "" : "text-zinc-400"}>{props.face}</span>
-      <input type={props.type} id={props.name} name={props.name} value={props.value} aria-label={props.label} {...invalid(props.name, props.error)} />
+    <span class={`picker self-stretch ${after ? "grow" : ""}`} data-time-picker data-after={after}>
+      <PickerControl {...props} type="time" popup="listbox" />
+      <span id={`${props.name}-popup`} popover="auto" role="listbox" aria-label={props.label} class="popup time-list" />
     </span>
+  );
+}
+
+export function DatePicker(props: PickerProps) {
+  const { name } = props;
+  return (
+    <div class="field picker" data-date-picker>
+      <Icon name="calendar" weight={2} />
+      <span class="grow"><PickerControl {...props} type="date" popup="dialog" /></span>
+      <div id={`${name}-popup`} popover="auto" role="dialog" aria-label={props.label} class="popup p-3">
+        <div class="flex items-center justify-between">
+          <button type="button" class="calendar-nav" data-months="-1" aria-label="Previous month"><Icon name="left" weight={2} /></button>
+          <span id={`${name}-month`} class="font-medium" data-month aria-live="polite" />
+          <button type="button" class="calendar-nav" data-months="1" aria-label="Next month"><Icon name="right" weight={2} /></button>
+        </div>
+        <table role="grid" aria-labelledby={`${name}-month`} class="mt-2">
+          <thead>
+            <tr>
+              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day) => (
+                <th scope="col" abbr={day} class="h-8 text-xs font-normal text-zinc-500">{day.slice(0, 2)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody data-days />
+        </table>
+        <div class="mt-2 flex justify-between border-t border-zinc-200 pt-2">
+          <button type="button" class="btn btn-sm hover:bg-zinc-100 disabled:pointer-events-none disabled:opacity-40" data-clear>Clear</button>
+          <button type="button" class="btn btn-sm hover:bg-zinc-100" data-today>Today</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

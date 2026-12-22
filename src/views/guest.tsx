@@ -45,7 +45,7 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
               {loc.address && `${loc.address} · `}
               <a class="underline underline-offset-2 hover:text-zinc-800" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location)}`}>Open in Maps</a>
             </Info>
-            <Info icon="ticket" title={`Free · ${e.capacity} seats`}>{closed ? "RSVPs are closed" : `Reply by ${lastDay}`}</Info>
+            <Info icon="ticket" title={e.capacity ? `Free · ${e.capacity} seats` : "Free"}>{closed ? "RSVPs are closed" : `Reply by ${lastDay}`}</Info>
           </ul>
 
           {e.description && (
@@ -72,7 +72,7 @@ export function RsvpPage({ event: e, rsvps, fields: f, errors, mine, notice }: P
             {mine ? STATUS_LINE[mine.status] : closed ? `Contact ${hostFirst} if you have a question.` : `Let ${hostFirst} know by ${lastDay}.`}
             {mine && closed && " RSVPs are closed, so it can't be changed here."}
           </p>
-          {!closed && <RsvpForm event={e} fields={f} errors={errors} mine={mine} full={people >= e.capacity} />}
+          {!closed && <RsvpForm event={e} fields={f} errors={errors} mine={mine} full={e.capacity !== null && people >= e.capacity} />}
         </section>
       </main>
     </Page>

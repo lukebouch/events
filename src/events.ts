@@ -9,9 +9,9 @@ export type EventRow = EventFields & {
   id: string; host_id: string; slug: string; status: "draft" | "published";
   starts_at: number | null; ends_at: number | null; rsvp_closes_at: number | null; created_at: number;
 };
-/** A published event has passed full validation, so its schedule and capacity are set. */
+/** A published event has passed full validation, so its schedule is set. A null capacity means no limit. */
 export type PublishedEvent = EventRow & {
-  status: "published"; starts_at: number; ends_at: number; rsvp_closes_at: number; capacity: number;
+  status: "published"; starts_at: number; ends_at: number; rsvp_closes_at: number;
 };
 export type Errors = Partial<Record<keyof EventFields, string>>;
 
@@ -30,7 +30,9 @@ export function parseEventForm(form: FormData): EventFields {
   return {
     name: text("name"), description: text("description"), date: text("date"),
     start_time: text("start_time"), end_time: text("end_time"), timezone: text("timezone"),
-    location: text("location"), capacity: int("capacity"), rsvp_by: text("rsvp_by"),
+    location: text("location"),
+    capacity: text("capacity") ? int("capacity") ?? NaN : null,
+    rsvp_by: text("rsvp_by"),
     max_extra_guests: int("max_extra_guests") ?? 0,
   };
 }
@@ -47,13 +49,13 @@ export function validateEvent(f: EventFields, opts: { publish: boolean; going?: 
   if (!isTimezone(f.timezone)) e.timezone = "Choose a time zone.";
   if (f.rsvp_by && !isDate(f.rsvp_by)) e.rsvp_by = "Enter a valid date.";
   else if (f.rsvp_by && f.date && f.rsvp_by > f.date) e.rsvp_by = "Must be on or before the event date.";
+  if (Number.isNaN(f.capacity)) e.capacity = "Enter a whole number, or leave it empty for no limit.";
   if (f.capacity === 0) e.capacity = "Allow at least 1 guest.";
   if (f.max_extra_guests > 10) e.max_extra_guests = "Allow 10 or fewer.";
   if (opts.publish) {
     if (!f.date) e.date = "Choose a date.";
-    if (!f.start_time || !f.end_time) e.start_time = "Choose a start and end time.";
+    if (!f.start_time) e.start_time = "Choose a start time.";
     if (!f.location) e.location = "Add a location.";
-    if (f.capacity === null) e.capacity = "Set how many guests can come.";
   }
   if (f.capacity && opts.going && f.capacity < opts.going) {
     e.capacity = `${opts.going} people are already going, so capacity can't go below that.`;
@@ -62,11 +64,12 @@ export function validateEvent(f: EventFields, opts: { publish: boolean; going?: 
 }
 
 function schedule(f: EventFields) {
-  if (!f.date || !f.start_time || !f.end_time) return { starts_at: null, ends_at: null, rsvp_closes_at: null };
+  if (!f.date || !f.start_time) return { starts_at: null, ends_at: null, rsvp_closes_at: null };
   const starts_at = zonedToUtc(f.date, f.start_time, f.timezone);
   // An end at or before the start means it runs past midnight.
+  // With no end time, the event counts as over when its day ends.
   const endDate = f.end_time <= f.start_time ? addDays(f.date, 1) : f.date;
-  const ends_at = zonedToUtc(endDate, f.end_time, f.timezone);
+  const ends_at = zonedToUtc(endDate, f.end_time || "00:00", f.timezone);
   const rsvp_closes_at = f.rsvp_by
     ? Math.min(zonedToUtc(addDays(f.rsvp_by, 1), "00:00", f.timezone), starts_at)
     : starts_at;

@@ -44,9 +44,10 @@ export function fmtTime(time: string): string {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-/** "7:00 – 10:30 PM", or "11:00 AM – 1:00 PM" when the halves differ. */
+/** "7:00 – 10:30 PM", or "11:00 AM – 1:00 PM" when the halves differ. Just the start if there's no end. */
 export function fmtRange(start: string, end: string): string {
   const a = fmtTime(start);
+  if (!end) return a;
   const b = fmtTime(end);
   return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a} – ${b}`;
 }

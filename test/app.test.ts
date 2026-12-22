@@ -81,11 +81,31 @@ test("times are stored as the right instants, including past midnight", async ()
   expect(new Date(e.rsvp_closes_at).toISOString()).toBe("2099-01-10T23:00:00.000Z");
 });
 
+test("the end time is optional", async () => {
+  const { id, slug } = await publish(await signIn(), { end_time: "" });
+  const e = (await db.prepare("SELECT * FROM events WHERE id = ?").bind(id).first<any>())!;
+  expect(new Date(e.ends_at).toISOString()).toBe("2099-01-17T23:00:00.000Z"); // Midnight in Oslo.
+  expect(await (await call(`/r/${slug}`)).text()).toMatch(/7:00 PM (CET|GMT)/);
+});
+
 test("simultaneous replies never overfill an event", async () => {
   const { id, slug } = await publish(await signIn());
   await Promise.all(["A", "B", "C", "D", "E", "F"].map((n) => reply(slug, n)));
   const { results } = await db.prepare("SELECT status, COUNT(*) n FROM rsvps WHERE event_id = ? GROUP BY status ORDER BY status").bind(id).all();
   expect(results).toEqual([{ status: "going", n: 3 }, { status: "waitlist", n: 3 }]);
+});
+
+test("without a capacity everyone fits, but a mistyped one is an error", async () => {
+  const cookie = await signIn();
+  const { id, slug } = await publish(cookie, { capacity: "1" });
+  await reply(slug, "Ann");
+  await reply(slug, "Bo");
+  await post(`/events/${id}/edit`, { ...EVENT, capacity: "" }, { cookie });
+  await reply(slug, "Cy", { extra_guests: "2" });
+  expect((await rsvp(id, "Cy")).status).toBe("going");
+  await post(`/events/${id}/guests/${(await rsvp(id, "Bo")).id}/promote`, {}, { cookie });
+  expect((await rsvp(id, "Bo")).status).toBe("going");
+  expect((await post(`/events/${id}/edit`, { ...EVENT, capacity: "lots" }, { cookie })).status).toBe(422);
 });
 
 test("promoting from the waitlist respects party size", async () => {

@@ -35,7 +35,8 @@ export function validateRsvp(f: RsvpFields, maxExtra: number): RsvpErrors {
 // Capacity checks live inside each write, because D1 runs a statement atomically.
 // Reading the count first would let two guests take the last spot.
 const SEATS_TAKEN = "(SELECT COALESCE(SUM(1 + extra_guests), 0) FROM rsvps WHERE event_id = ?1 AND status = 'going' AND id <> ?2)";
-const CAPACITY = "(SELECT capacity FROM events WHERE id = ?1)";
+// No capacity means no limit.
+const CAPACITY = "(SELECT COALESCE(capacity, 9007199254740991) FROM events WHERE id = ?1)";
 
 /** Adds a reply, or returns null if this email has already replied. "Going" becomes "waitlist" when it won't fit. */
 export function createRsvp(db: D1Database, eventId: string, f: RsvpFields): Promise<Rsvp | null> {

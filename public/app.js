@@ -34,10 +34,6 @@ document.addEventListener("click", async (e) => {
     const input = step.parentElement.querySelector("input");
     input.value = Math.min(input.max, Math.max(input.min, Number(input.value) + Number(step.dataset.step)));
   }
-
-  if (e.target.matches(".picker input")) {
-    try { e.target.showPicker(); } catch { /* Typing still works. */ }
-  }
 });
 
 document.addEventListener("keydown", (e) => {
@@ -73,7 +69,7 @@ function refreshEventForm(form) {
   face("date", date && fmtDate(date, long), "Pick a date");
   face("rsvp_by", rsvpBy && fmtDate(rsvpBy, long), "No deadline");
   face("start_time", start && fmtTime(start), "Start");
-  face("end_time", end && fmtTime(end), "End");
+  face("end_time", end && fmtTime(end), "End (optional)");
 
   const place = get("location").split(",").map((p) => p.trim()).filter(Boolean);
   show("name", get("name") || "Untitled event");
@@ -81,6 +77,149 @@ function refreshEventForm(form) {
   show("location", (place.length > 2 ? [place[0], place.at(-1)] : place).join(", ") || "Location");
   show("capacity", /^[1-9]\d*$/.test(get("capacity")) ? `${get("capacity")} spots` : "");
 }
+
+const isoDate = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+const today = () => {
+  const now = new Date();
+  return isoDate(now.getFullYear(), now.getMonth(), now.getDate());
+};
+const addDays = (value, days) => {
+  const [y, m, d] = value.split("-").map(Number);
+  return isoDate(y, m - 1, d + days);
+};
+/** Same day in another month, or that month's last day if it's shorter. */
+const addMonths = (value, months) => {
+  const [y, m, d] = value.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
+  return isoDate(y, m - 1 + months, Math.min(d, lastDay));
+};
+const weekday = (value) => new Date(`${value}T00:00:00Z`).getUTCDay();
+
+/** Wires up what both pickers share. `open` draws the popup and `focus` finds what to focus in it. */
+function setUpPicker(root, open, focus) {
+  const input = root.querySelector("input");
+  const popup = root.querySelector("[popover]");
+  for (const label of [...input.labels]) label.htmlFor = root.querySelector(".picker-button").id;
+  popup.addEventListener("beforetoggle", (e) => e.newState === "open" && open());
+  popup.addEventListener("toggle", (e) => e.newState === "open" && focus()?.focus());
+  const choose = (value) => {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    popup.hidePopover();
+  };
+  return { input, popup, choose };
+}
+
+function setUpTimePicker(root) {
+  const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const { input, popup, choose } = setUpPicker(root, () => {
+    const start = root.dataset.after && input.form.elements[root.dataset.after].value;
+    const times = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+    // Keep a saved time that isn't on a quarter hour.
+    if (input.value && !times.includes(input.value)) times.push(input.value);
+    // End times begin just after the start and run past midnight.
+    const order = (time) => (minutes(time) - (start ? minutes(start) + 1 : 0) + 1440) % 1440;
+    times.sort((a, b) => order(a) - order(b));
+    popup.replaceChildren(...(root.dataset.after ? ["", ...times] : times).map((time) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.role = "option";
+      option.tabIndex = -1;
+      option.dataset.time = time;
+      option.textContent = time ? fmtTime(time) : "No end time";
+      option.setAttribute("aria-selected", time === input.value);
+      return option;
+    }));
+  }, () => {
+    const option = popup.querySelector(`[data-time="${input.value || (root.dataset.after ? "" : "18:00")}"]`);
+    option.scrollIntoView({ block: "center" });
+    return option;
+  });
+
+  popup.addEventListener("click", (e) => {
+    const option = e.target.closest("[data-time]");
+    if (option) choose(option.dataset.time);
+  });
+  popup.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const options = [...popup.children];
+    const at = options.indexOf(document.activeElement);
+    let next = {
+      ArrowUp: options[Math.max(at - 1, 0)], ArrowDown: options[Math.min(at + 1, options.length - 1)],
+      Home: options[0], End: options.at(-1),
+    }[e.key];
+    // Typing a digit jumps to the next hour that starts with it.
+    if (/^\d$/.test(e.key)) next = [...options.slice(at + 1), ...options].find((o) => o.textContent.startsWith(e.key) && o.dataset.time.endsWith(":00"));
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+  });
+}
+
+function setUpDatePicker(root) {
+  const days = root.querySelector("[data-days]");
+  let cursor; // The day arrow keys move from. Its month is the one on screen.
+  const { input, popup, choose } = setUpPicker(root, () => {
+    show(input.value || today());
+    root.querySelector("[data-clear]").disabled = !input.value;
+  }, () => days.querySelector('[tabindex="0"]'));
+
+  const show = (value, focus) => {
+    cursor = value;
+    const first = `${cursor.slice(0, 8)}01`;
+    const start = addDays(first, -weekday(first));
+    root.querySelector("[data-month]").textContent = fmtDate(cursor, { month: "long", year: "numeric" });
+    days.replaceChildren(...Array.from({ length: 6 }, (_, week) => {
+      const row = document.createElement("tr");
+      for (let i = 0; i < 7; i++) {
+        const date = addDays(start, week * 7 + i);
+        const day = document.createElement("button");
+        day.type = "button";
+        day.className = "day";
+        day.dataset.date = date;
+        day.textContent = Number(date.slice(8));
+        day.tabIndex = date === cursor ? 0 : -1;
+        day.ariaLabel = fmtDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+        if (date === today()) day.setAttribute("aria-current", "date");
+        day.toggleAttribute("data-outside", date.slice(0, 7) !== cursor.slice(0, 7));
+        const cell = row.insertCell();
+        cell.setAttribute("aria-selected", date === input.value);
+        cell.append(day);
+      }
+      return row;
+    }));
+    if (focus) days.querySelector('[tabindex="0"]').focus();
+  };
+
+  popup.addEventListener("click", (e) => {
+    const target = e.target.closest("button");
+    if (!target) return;
+    if (target.dataset.date) choose(target.dataset.date);
+    else if (target.dataset.months) show(addMonths(cursor, Number(target.dataset.months)));
+    else choose("today" in target.dataset ? today() : "");
+  });
+
+  days.addEventListener("keydown", (e) => {
+    const next = {
+      ArrowLeft: () => addDays(cursor, -1),
+      ArrowRight: () => addDays(cursor, 1),
+      ArrowUp: () => addDays(cursor, -7),
+      ArrowDown: () => addDays(cursor, 7),
+      Home: () => addDays(cursor, -weekday(cursor)),
+      End: () => addDays(cursor, 6 - weekday(cursor)),
+      PageUp: () => addMonths(cursor, e.shiftKey ? -12 : -1),
+      PageDown: () => addMonths(cursor, e.shiftKey ? 12 : 1),
+    }[e.key];
+    if (!next || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    show(next(), true);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-date-picker]").forEach(setUpDatePicker);
+  document.querySelectorAll("[data-time-picker]").forEach(setUpTimePicker);
+});
 
 // Browsers may restore typed values when you come back to the form.
 window.addEventListener("pageshow", () => document.querySelectorAll("[data-event-form]").forEach(refreshEventForm));

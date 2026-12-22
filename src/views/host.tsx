@@ -3,7 +3,7 @@ import { splitLocation, type Errors, type EventFields, type EventRow, type Event
 import { headcount, type Rsvp, type RsvpStatus } from "../rsvps";
 import { fmtDate, fmtRange, fmtTime, timeAgo, tzAbbrev } from "../time";
 import { Icon, type IconName } from "./icons";
-import { Avatar, CopyButton, DeleteDialog, Field, HostPage, invalid, Notice, Picker, Progress } from "./ui";
+import { Avatar, CopyButton, DeleteDialog, Field, HostPage, invalid, Notice, DatePicker, Progress, TimePicker } from "./ui";
 
 export type EventTab = "upcoming" | "drafts" | "past";
 
@@ -60,8 +60,8 @@ function EventListItem({ event: e, origin }: { event: EventWithGoing; origin: st
       </div>
       {!draft && (
         <div class="w-45 max-sm:w-full">
-          <p class="mb-2"><span class="font-medium">{e.going} going</span> <span class="text-zinc-500">of {e.capacity}</span></p>
-          <Progress value={e.going} max={e.capacity ?? 1} />
+          <p><span class="font-medium">{e.going} going</span>{e.capacity && <span class="text-zinc-500"> of {e.capacity}</span>}</p>
+          {e.capacity && <div class="mt-2"><Progress value={e.going} max={e.capacity} /></div>}
         </div>
       )}
       <div class="relative z-10 flex items-center justify-between gap-3 max-sm:order-last max-sm:w-full">
@@ -127,13 +127,13 @@ export function EventFormPage(props: { host: Host; fields: EventFields; errors: 
             <section class="space-y-5 py-8">
               <h2 class="text-base font-semibold">When and where</h2>
               <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-                <Field label="Date" for="date" error={e.date}><DateBox name="date" value={f.date} error={e.date} empty="Pick a date" /></Field>
+                <Field label="Date" for="date" error={e.date}><DateBox name="date" label="Date" value={f.date} error={e.date} empty="Pick a date" /></Field>
                 <Field label="Time" for="start_time" error={e.start_time}>
                   <div class="field">
                     <Icon name="clock" />
-                    <Picker type="time" name="start_time" label="Start time" value={f.start_time} face={f.start_time ? fmtTime(f.start_time) : "Start"} error={e.start_time} />
+                    <TimePicker name="start_time" label="Start time" value={f.start_time} face={f.start_time ? fmtTime(f.start_time) : "Start"} error={e.start_time} />
                     –
-                    <Picker type="time" name="end_time" label="End time" value={f.end_time} face={f.end_time ? fmtTime(f.end_time) : "End"} />
+                    <TimePicker name="end_time" label="End time" value={f.end_time} face={f.end_time ? fmtTime(f.end_time) : "End (optional)"} after="start_time" />
                   </div>
                 </Field>
               </div>
@@ -152,10 +152,10 @@ export function EventFormPage(props: { host: Host; fields: EventFields; errors: 
               <h2 class="text-base font-semibold">RSVP settings</h2>
               <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
                 <Field label="Capacity" for="capacity" error={e.capacity}>
-                  <label class="field gap-1"><input id="capacity" name="capacity" inputmode="numeric" value={f.capacity ?? ""} placeholder="40" class="field-sizing-content max-w-20 min-w-4" {...invalid("capacity", e.capacity)} />guests</label>
+                  <label class="field gap-1"><input id="capacity" name="capacity" inputmode="numeric" value={f.capacity || ""} placeholder="No limit" class="peer field-sizing-content max-w-20 min-w-4" {...invalid("capacity", e.capacity)} /><span class="peer-placeholder-shown:hidden">guests</span></label>
                 </Field>
                 <Field label="RSVP by" for="rsvp_by" error={e.rsvp_by} hint="Leave empty to accept replies until the event starts.">
-                  <DateBox name="rsvp_by" value={f.rsvp_by} error={e.rsvp_by} empty="No deadline" />
+                  <DateBox name="rsvp_by" label="RSVP by" value={f.rsvp_by} error={e.rsvp_by} empty="No deadline" />
                 </Field>
                 <Field label="Extra guests per reply" for="max_extra_guests" error={e.max_extra_guests} hint="They count toward capacity.">
                   <div class="field"><input id="max_extra_guests" name="max_extra_guests" inputmode="numeric" value={f.max_extra_guests} class="w-full" {...invalid("max_extra_guests", e.max_extra_guests)} /></div>
@@ -192,11 +192,8 @@ const PreviewLine = ({ icon, name, children }: { icon: IconName; name: string; c
   <li class="flex items-center gap-2"><Icon name={icon} /><span class="min-w-0 wrap-anywhere" data-preview={name}>{children as string}</span></li>
 );
 
-const DateBox = ({ name, value, error, empty }: { name: string; value: string; error?: string; empty: string }) => (
-  <div class="field">
-    <Icon name="calendar" weight={2} />
-    <Picker type="date" name={name} value={value} error={error} face={value ? fmtDate(value, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : empty} />
-  </div>
+const DateBox = ({ name, label, value, error, empty }: { name: string; label: string; value: string; error?: string; empty: string }) => (
+  <DatePicker name={name} label={label} value={value} error={error} face={value ? fmtDate(value, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : empty} />
 );
 
 const STATUSES: [RsvpStatus, string][] = [["going", "Going"], ["maybe", "Maybe"], ["declined", "Can’t go"], ["waitlist", "Waitlist"]];
@@ -233,7 +230,7 @@ export function EventDetailPage(props: { host: Host; event: PublishedEvent; rsvp
             <dt class="text-zinc-500">{label}</dt>
             <dd>
               <span class="text-2xl font-semibold">{count(s)}</span>
-              {s === "going" && <><span class="text-zinc-500"> of {e.capacity} spots</span><div class="mt-3"><Progress value={count(s)} max={e.capacity} /></div></>}
+              {s === "going" && e.capacity && <><span class="text-zinc-500"> of {e.capacity} spots</span><div class="mt-3"><Progress value={count(s)} max={e.capacity} /></div></>}
             </dd>
           </div>
         ))}
@@ -303,7 +300,7 @@ export function EventDetailPage(props: { host: Host; event: PublishedEvent; rsvp
             <ul class="mt-4 space-y-4">
               <Detail icon="calendar" title={fmtDate(e.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} sub={`${time} ${tzAbbrev(e.starts_at, e.timezone)}`} />
               <Detail icon="pinOutline" title={loc.venue} sub={loc.address} />
-              <Detail icon="group" title={`${e.capacity} spots`} sub={extra ? `Guests can bring ${extra === 1 ? "one +1" : `up to ${extra} others`}` : "No extra guests"} />
+              <Detail icon="group" title={e.capacity ? `${e.capacity} spots` : "No guest limit"} sub={extra ? `Guests can bring ${extra === 1 ? "one +1" : `up to ${extra} others`}` : "No extra guests"} />
             </ul>
             {e.description && <p class="mt-4 whitespace-pre-line text-zinc-500 wrap-anywhere">{e.description}</p>}
           </section>
